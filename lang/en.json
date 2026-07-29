@@ -30,5 +30,8 @@
     "RifleChanged": "Your rifle preference has been changed to: {lime}{0}",
     "PistolChanged": "Your pistol preference has been changed to: {lime}{0}",
     "RoundPreferenceDisabled": " Round {orange}{1}{default} is now {lightred}{0} DISABLED",
-    "RoundPreferenceEnabled": " Round {orange}{1}{default} is now {green}{0} ENABLED"
+    "RoundPreferenceEnabled": " Round {orange}{1}{default} is now {green}{0} ENABLED",
+    "DamageInfo_Attacker": "You did {red}{1} damage {default}to player {orange}{0} {default}in {olive}{2} hits",
+    "DamageInfo_Victim": "You get {lime}{1} damage {default}from {orange}{0} {default}in {olive}{2} hits",
+    "DamageInfo_NoDamage": "{red}No damage {default}to player {orange}{0}"
 }
