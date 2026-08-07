@@ -11,9 +11,16 @@ using CS2_Poor_Duels.Models;
 
 namespace CS2_Poor_Duels
 {
+    public class DamageData
+    {
+        public int Damage { get; set; }
+        public int Hits { get; set; }
+    }
+
     public partial class EventManager(CS2_Poor_DuelsPlugin plugin)
     {
         private readonly CS2_Poor_DuelsPlugin _plugin = plugin;
+        private readonly Dictionary<int, Dictionary<int, DamageData>> _damageInfo = new();
         public void RegisterEvents()
         {
             RegisterListeners();
@@ -27,6 +34,7 @@ namespace CS2_Poor_Duels
             _plugin.RegisterEventHandler<EventPlayerDisconnect>(OnPlayerDisconnect);
             _plugin.RegisterEventHandler<EventPlayerDeath>(OnPlayerDeathPre, HookMode.Pre);
             _plugin.RegisterEventHandler<EventPlayerDeath>(OnPlayerDeath);
+            _plugin.RegisterEventHandler<EventPlayerHurt>(OnPlayerHurt);
             _plugin.RegisterEventHandler<EventPlayerPing>(OnPlayerPing);
 
             _plugin.RegisterEventHandler<EventRoundStart>(OnRoundStart);
@@ -85,7 +93,7 @@ namespace CS2_Poor_Duels
                         }
                     }
 
-                    return HookResult.Continue; 
+                    return HookResult.Continue;
                 }
             }
             if (WeaponModels.rifleItems.Contains(classname))
@@ -189,6 +197,7 @@ namespace CS2_Poor_Duels
             foreach (var p in Utilities.GetPlayers())
             {
                 if (p.IsHLTV) continue;
+                if (p.Team == CsTeam.Spectator || p.Team == CsTeam.None) continue;
 
                 if (!_plugin.QueueManager._WaitingQueue.Contains(p))
                 {
@@ -234,11 +243,11 @@ namespace CS2_Poor_Duels
             var player = @event.Userid;
             if (player == null) return HookResult.Continue;
 
-            if (_plugin.PluginUtils!.IfWarmup())
+            /*if (_plugin.PluginUtils!.IfWarmup())
             {
-                _plugin.PluginExtensions!.DebugLogger("Warmup detected. Not doing anything. [PlayerSpawn]");
-                return HookResult.Continue;
-            }
+                //_plugin.PluginExtensions!.DebugLogger("Warmup detected. Not doing anything. [PlayerSpawn]");
+                //return HookResult.Continue;
+            }*/
 
             if (player.IsBot && !player.IsHLTV)
             {
@@ -261,11 +270,11 @@ namespace CS2_Poor_Duels
             var player = @event.Userid;
             if (player == null) return HookResult.Continue;
 
-            if (_plugin.PluginUtils!.IfWarmup())
+            /*if (_plugin.PluginUtils!.IfWarmup())
             {
-                _plugin.PluginExtensions!.DebugLogger("Warmup detected. Not doing anything. [PlayerConnectFull]");
-                return HookResult.Continue;
-            }
+                //_plugin.PluginExtensions!.DebugLogger("Warmup detected. Not doing anything. [PlayerConnectFull]");
+                //return HookResult.Continue;
+            }*/
 
             _plugin.PluginExtensions!.DebugLogger($"Adding to WaitingQueue: {player.PlayerName}");
 
@@ -276,7 +285,8 @@ namespace CS2_Poor_Duels
 
             var sid = player.SteamID;
 
-            if (!player.IsBot || !player.IsHLTV)
+            //if (!player.IsBot || !player.IsHLTV)
+            if (!player.IsHLTV)
             {
                 Task.Run(async () =>
                 {
@@ -323,6 +333,10 @@ namespace CS2_Poor_Duels
             if (_plugin.QueueManager!._WaitingQueue.Contains(player)) _plugin.QueueManager._WaitingQueue.Remove(player);
             _plugin.QueueManager.RemoveWaitingPlayer(player);
 
+            _damageInfo.Remove(player.Slot);
+            foreach (var kv in _damageInfo)
+                kv.Value.Remove(player.Slot);
+
             if (duel == null)
             {
                 _plugin.PluginExtensions!.DebugLogger("OnPlayerDisconnect Duel not found");
@@ -333,6 +347,32 @@ namespace CS2_Poor_Duels
 
             return HookResult.Continue;
         }
+        private HookResult OnPlayerHurt(EventPlayerHurt @event, GameEventInfo info)
+        {
+            var attacker = @event.Attacker;
+            var victim = @event.Userid;
+
+            if (attacker == null || !attacker.IsValid || victim == null || !victim.IsValid || attacker == victim)
+                return HookResult.Continue;
+
+            if (!_damageInfo.TryGetValue(attacker.Slot, out var attackerDamage))
+            {
+                attackerDamage = new Dictionary<int, DamageData>();
+                _damageInfo[attacker.Slot] = attackerDamage;
+            }
+
+            if (!attackerDamage.TryGetValue(victim.Slot, out var data))
+            {
+                data = new DamageData();
+                attackerDamage[victim.Slot] = data;
+            }
+
+            data.Damage += @event.DmgHealth;
+            data.Hits++;
+
+            return HookResult.Continue;
+        }
+
         private HookResult OnPlayerDeath(EventPlayerDeath @event, GameEventInfo info)
         {
             info.DontBroadcast = true;
@@ -347,12 +387,42 @@ namespace CS2_Poor_Duels
                 return HookResult.Continue;
             }
 
-            if (attacker != null || attacker != victim)
+            if (attacker != null && victim != null && attacker != victim)
             {
-                _plugin.MutualScoring!.MutualScoringOnDeath(attacker!, victim!);
+                _plugin.MutualScoring!.MutualScoringOnDeath(attacker, victim);
             }
 
             _plugin.PluginExtensions!.DebugLogger($"PlayerDeath: Victim: {victim!.PlayerName}, Attacker: {attacker!.PlayerName}");
+
+            // Damage info to attacker: how much they dealt to victim
+            if (attacker != null && attacker.IsValid && attacker != victim)
+            {
+                if (_damageInfo.TryGetValue(attacker.Slot, out var atkDmg) && atkDmg.TryGetValue(victim!.Slot, out var atkData))
+                {
+                    attacker.PrintToChat($"{_plugin.Localizer["Prefix"]}{_plugin.Localizer["DamageInfo_Attacker", victim.PlayerName, atkData.Damage, atkData.Hits]}");
+                }
+            }
+
+            // Damage info to victim: how much they dealt to attacker
+            if (victim != null && victim.IsValid && attacker != null && attacker.IsValid && attacker != victim)
+            {
+                if (_damageInfo.TryGetValue(victim.Slot, out var vicDmg) && vicDmg.TryGetValue(attacker.Slot, out var vicData))
+                {
+                    victim.PrintToChat($"{_plugin.Localizer["Prefix"]}{_plugin.Localizer["DamageInfo_Victim", attacker.PlayerName, vicData.Damage, vicData.Hits]}");
+                }
+                else
+                {
+                    victim.PrintToChat($"{_plugin.Localizer["Prefix"]}{_plugin.Localizer["DamageInfo_NoDamage", attacker.PlayerName]}");
+                }
+            }
+
+            // Full cleanup: remove victim slot from all tracking dictionaries
+            if (victim != null)
+            {
+                _damageInfo.Remove(victim.Slot);
+                foreach (var kv in _damageInfo)
+                    kv.Value.Remove(victim.Slot);
+            }
 
             _plugin.DuelManager.EndDuel(duel);
 
@@ -381,7 +451,5 @@ namespace CS2_Poor_Duels
 
             return HookResult.Continue;
         }
-
-
     }
 }
