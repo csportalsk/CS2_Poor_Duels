@@ -63,16 +63,18 @@ namespace CS2_Poor_Duels
 
                     if (p1 == null || p2 == null) continue;
 
-                    p1.PrintToCenterHtml(
-                        $"{_plugin.Localizer["NowFighting", p2.PlayerName,
-                            _plugin.MutualScoring!.mutualScoring_[p1].Kills[p2],
-                            _plugin.MutualScoring!.mutualScoring_[p2].Kills[p1]]}"
-                    );
-                    p2.PrintToCenterHtml(
-                        $"{_plugin.Localizer["NowFighting", p1.PlayerName,
-                            _plugin.MutualScoring!.mutualScoring_[p2].Kills[p1],
-                            _plugin.MutualScoring!.mutualScoring_[p1].Kills[p2]]}"
-                    );
+                    if (p1.IsValid && !p1.IsBot)
+                        p1.PrintToCenterHtml(
+                            $"{_plugin.Localizer["NowFighting", p2.PlayerName,
+                                _plugin.MutualScoring!.mutualScoring_[p1].Kills[p2],
+                                _plugin.MutualScoring!.mutualScoring_[p2].Kills[p1]]}"
+                        );
+                    if (p2.IsValid && !p2.IsBot)
+                        p2.PrintToCenterHtml(
+                            $"{_plugin.Localizer["NowFighting", p1.PlayerName,
+                                _plugin.MutualScoring!.mutualScoring_[p2].Kills[p1],
+                                _plugin.MutualScoring!.mutualScoring_[p1].Kills[p2]]}"
+                        );
                 }
 
             }
