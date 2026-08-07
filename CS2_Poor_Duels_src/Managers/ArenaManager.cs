@@ -191,6 +191,8 @@ namespace CS2_Poor_Duels
 
             _plugin.AddTimer(0.3f, () =>
             {
+                if (player == null || !player.IsValid || player.Connected != PlayerConnectedState.Connected) return;
+
                 var pawn = player.PlayerPawn.Value;
                 if (pawn != null && pawn.IsValid)
                 {
