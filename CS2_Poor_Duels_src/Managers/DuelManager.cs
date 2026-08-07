@@ -124,6 +124,8 @@ namespace CS2_Poor_Duels
 
             _plugin.AddTimer(0.1f, () =>
             {
+                if (p1 == null || !p1.IsValid || p2 == null || !p2.IsValid) return;
+
                 var p1Pawn = p1.PlayerPawn.Value;
                 var p2Pawn = p2.PlayerPawn.Value;
 
