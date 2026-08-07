@@ -71,7 +71,7 @@ namespace CS2_Poor_Duels
                 pawn.ArmorValue = 100;
                 Utilities.SetStateChanged(pawn, "CCSPlayerPawn", "m_ArmorValue");
             }
-            
+
             if (round.forceHelmet){
                 if(pawn.ItemServices != null)
                 {
@@ -114,11 +114,11 @@ namespace CS2_Poor_Duels
                 });
             }
 
-            if (!string.IsNullOrEmpty(primary))
-                player.GiveNamedItem(primary);
-
             if (!string.IsNullOrEmpty(secondary))
                 player.GiveNamedItem(secondary);
+
+            if (!string.IsNullOrEmpty(primary))
+                player.GiveNamedItem(primary);
 
             //_plugin.PluginExtensions!.DebugLogger($"Gave weapons to {player.PlayerName}: {primary}, {secondary}");
         }
